@@ -1,0 +1,35 @@
+[
+ {
+  "shape": "app screen",
+  "theme": "brand (docs/DESIGN.md)",
+  "axes": "light/geometric-sans/chromatic-green",
+  "hero": "none (app)",
+  "nav": "admin dark sidebar from 64rem; top bar + bottom tabs for customer and technician",
+  "footer": "none (app)",
+  "imagery": "none; product photos come from customers",
+  "photos": 0,
+  "entry": "/admin",
+  "fingerprint": "nas-pixels-crm-design-pass-1",
+  "sections": [
+   "admin dashboard",
+   "ticket inbox",
+   "admin ticket",
+   "products",
+   "product",
+   "report form",
+   "customer ticket",
+   "jobs",
+   "job",
+   "schedule",
+   "alerts",
+   "profile",
+   "sign in",
+   "kitchen sink"
+  ],
+  "signature": "customer progress track; admin attention queue sorted by SLA",
+  "waived": [],
+  "prompt": "NAS Pixels service CRM web app: design system + key screens",
+  "date": "2026-12-09",
+  "mode": "build"
+ }
+]

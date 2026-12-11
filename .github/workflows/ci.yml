@@ -1,0 +1,39 @@
+# Every push and pull request: types, lint, the database and API suites, then the golden paths in Chrome.
+# Nothing here needs a secret: the tests run on an in-memory Postgres (PGlite), never Neon, R2 or SMTP, and the browser
+# tests make up their own passwords (apps/web/playwright.config.ts).
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      # the RLS suite, then the state machine and the API services
+      - run: pnpm test
+      # the runner's Google Chrome; no browser download
+      - run: pnpm e2e
+        env:
+          CI: "true"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: apps/web/test-results/
+          retention-days: 7
