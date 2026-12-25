@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 
-// The golden paths (docs/SCAFFOLD.md step 12) in a real browser against a throwaway stack: a fresh in-memory database with
-// the seed and the API on :4100 (apps/api/test/e2e-server.ts), and a production build of this app on :3300 (in .next-e2e),
+// The golden paths (Backend/docs/SCAFFOLD.md step 12) in a real browser against a throwaway stack: a fresh in-memory database with
+// the seed and the API on :4100 (Backend/api/test/e2e-server.ts), and a production build of this app on :3300 (in .next-e2e),
 // so it runs beside `pnpm dev`. The seed password and the signing secret are made up for each run and never written down.
 const WEB = 3300;
 const API = 4100;
@@ -24,7 +24,7 @@ export default defineConfig({
   // Google Chrome as installed (GitHub's runners have it too), with a fresh profile per test
   use: { baseURL: process.env.E2E_BASE, channel: "chrome", trace: "retain-on-failure", screenshot: "only-on-failure" },
   webServer: [
-    { command: "node test/e2e-server.ts", cwd: "../api", url: `http://127.0.0.1:${API}/api/me`, timeout: 180_000, env: { ...shared, PORT: `${API}` }, stdout: "pipe" },
+    { command: "node test/e2e-server.ts", cwd: "../Backend/api", url: `http://127.0.0.1:${API}/api/me`, timeout: 180_000, env: { ...shared, PORT: `${API}` }, stdout: "pipe" },
     {
       command: `next build && next start -p ${WEB}`,
       port: WEB,

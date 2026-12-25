@@ -1,5 +1,32 @@
 [
  {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "brand",
+  "axes": "light/geometric-sans/chromatic-green",
+  "hero": "none (app)",
+  "nav": "top bar, three pills, sections as pill tabs; bottom tabs on phones",
+  "footer": "none (app)",
+  "imagery": "product photos only",
+  "photos": [],
+  "entry": "admin dashboard grid",
+  "fingerprint": "grey canvas, white 24px panels, ink pill primary, one green tile",
+  "sections": [
+   "figure tiles",
+   "complaints by month",
+   "technician workload",
+   "needs attention",
+   "open by priority",
+   "tickets by LED model"
+  ],
+  "signature": "attention queue sorted by SLA; green next-step panel on every ticket",
+  "waived": [],
+  "prompt": "redesign our entire system, take the screenshot as reference",
+  "date": "2026-12-11"
+ },
+ {
   "shape": "app screen",
   "theme": "brand (docs/DESIGN.md)",
   "axes": "light/geometric-sans/chromatic-green",

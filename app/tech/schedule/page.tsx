@@ -18,11 +18,11 @@ async function Visits() {
   }
   const days = Map.groupBy(visits, (t) => fmtDate(t.visitAt!));
   return (
-    <div className="grid max-w-[48rem] gap-xl">
+    <div className="grid gap-md">
       {[...days].map(([day, list]) => (
-        <section key={day} aria-label={day} className="grid gap-xs">
+        <section key={day} aria-label={day} className="panel grid gap-xs">
           <h2>{day}</h2>
-          <ul className="rows border-t border-rule">
+          <ul className="rows">
             {list.map((t) => (
               <li key={t.id}>
                 <Link className="row-link" href={`/tech/jobs/${t.id}`}>

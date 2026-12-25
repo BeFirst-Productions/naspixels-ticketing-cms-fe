@@ -1,5 +1,5 @@
 "use client";
-// The technician's completion report (docs/SCAFFOLD.md §6): before and after photos go to storage first,
+// The technician's completion report (Backend/docs/SCAFFOLD.md §6): before and after photos go to storage first,
 // then the job is marked resolved. The API refuses a resolution without at least one after photo.
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";

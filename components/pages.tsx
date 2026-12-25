@@ -20,7 +20,7 @@ async function Alerts({ to }: { to: string }) {
     return <EmptyState icon={Bell} title="No alerts yet" body="When one of your tickets changes, it shows up here. The important changes come by email too." />;
   }
   return (
-    <ul className="rows max-w-[48rem]">
+    <ul className="panel rows py-xs">
       <MarkRead latest={items[0].id} />
       {items.map((n) => (
         <li key={n.id}>
@@ -50,14 +50,15 @@ export function AlertsPage({ role, back }: { role: Role; back?: Back }) {
   );
 }
 
-const ROLE: Record<Me["role"], string> = { super_admin: "System admin", admin: "Service desk", technician: "Technician", customer: "Customer" };
+const ROLE: Record<Me["role"], string> = { admin: "Admin", supervisor: "Supervisor", technician: "Technician", customer: "Showroom" };
 
 async function Profile() {
   const me = await api<Me>("/me");
   const rows: [string, React.ReactNode][] = [["Name", me.fullName], ["Email", me.email], ["Role", ROLE[me.role]]];
   if (me.company) rows.splice(1, 0, ["Company", me.company]);
+  if (me.showroom) rows.splice(2, 0, ["Showroom", me.showroom]);
   return (
-    <div className="grid max-w-[40rem] gap-xl">
+    <div className="panel grid max-w-[40rem] gap-xl">
       <Dl items={rows} />
       <InstallPrompt />
       <ModeToggle />

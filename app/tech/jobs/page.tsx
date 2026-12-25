@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/page-skeleton";
 import Link from "next/link";
+import { LinkPending } from "@/components/link-pending";
 import { ClipboardList } from "lucide-react";
 import { EmptyState, PageHeader, PriorityChip, StatusBadge } from "@/components/ui";
 import { api, type TicketRow } from "@/lib/api";
-import { fmtDate, fmtShort, isOpen, isOverdue, slaText } from "@/lib/data";
+import { fmtDate, fmtShort, isOpen } from "@/lib/data";
 
 export const metadata = { title: "Your jobs" };
 
@@ -28,14 +29,14 @@ async function Jobs({ searchParams }: PageProps<"/tech/jobs">) {
       <nav className="tabs mb-lg" aria-label="Job filters">
         {FILTERS.map((x) => (
           <Link key={x.key} href={x.key === "active" ? "/tech/jobs" : `/tech/jobs?filter=${x.key}`} aria-current={x.key === f.key ? "page" : undefined}>
-            {x.label}{" "}<span className="num text-muted">{mine.filter((t) => x.test(t, now)).length}</span>
+            {x.label}{" "}<span className="num text-muted">{mine.filter((t) => x.test(t, now)).length}</span><LinkPending />
           </Link>
         ))}
       </nav>
       {list.length === 0 ? (
         <EmptyState icon={ClipboardList} title={`No ${f.label.toLowerCase()} jobs`} body={f.empty} />
       ) : (
-        <ul className="grid max-w-[48rem] gap-xs">
+        <ul className="grid gap-xs">
           {list.map((t) => (
             <li key={t.id}>
               <Link className="card grid gap-xs" href={`/tech/jobs/${t.id}`}>
@@ -47,7 +48,6 @@ async function Jobs({ searchParams }: PageProps<"/tech/jobs">) {
                 <span className="text-sm text-ink-2">{t.customer}, {t.showroom}, {t.device}</span>
                 <span className="flex flex-wrap items-center gap-sm text-sm">
                   <PriorityChip priority={t.priority} />
-                  {slaText(t, now) && <span className={isOverdue(t, now) ? "overdue" : "text-ink-2"}>{slaText(t, now)}</span>}
                   {t.visitAt && <span className="ml-auto text-muted">Visit <time dateTime={t.visitAt}>{fmtShort(t.visitAt)}</time></span>}
                 </span>
               </Link>

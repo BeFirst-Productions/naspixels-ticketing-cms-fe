@@ -3,12 +3,14 @@ import { jwtVerify } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
 import { HOME, type DbRole } from "@/lib/home";
 
-const PUBLIC = ["/login", "/forgot-password", "/reset-password"];
+const PUBLIC = ["/login", "/forgot-password", "/reset-password", "/unavailable"];
 // the first matching prefix decides who may open a page; pages outside these areas need only a signed-in user
 const AREAS: [string, DbRole[]][] = [
-  ["/admin/users", ["super_admin"]],
-  ["/admin/audit", ["super_admin"]],
-  ["/admin", ["super_admin", "admin"]],
+  ["/admin/customers/new", ["admin"]],
+  ["/admin/supervisors", ["admin"]],
+  ["/admin/settings", ["admin"]],
+  ["/admin/audit", ["admin"]],
+  ["/admin", ["admin", "supervisor"]],
   ["/tech", ["technician"]],
   ["/portal", ["customer"]],
 ];

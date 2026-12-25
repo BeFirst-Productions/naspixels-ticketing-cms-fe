@@ -5,7 +5,7 @@ import { CircleCheck, Search } from "lucide-react";
 import { TicketList } from "@/components/tickets";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { api, type TicketRow } from "@/lib/api";
-import { isOpen, isOverdue } from "@/lib/data";
+import { isOpen } from "@/lib/data";
 
 export const metadata = { title: "Tickets" };
 
@@ -13,8 +13,6 @@ const VIEWS: { key: string; label: string; test: (t: TicketRow, now: Date) => bo
   { key: "open", label: "All open", test: isOpen, empty: "Every ticket is resolved or closed." },
   { key: "new", label: "New", test: (t) => t.status === "new" || t.status === "under_review", empty: "No complaint is waiting for validation." },
   { key: "unassigned", label: "Unassigned", test: (t) => isOpen(t) && !t.technician, empty: "Every open ticket has a technician." },
-  { key: "overdue", label: "Past SLA", test: isOverdue, empty: "No open ticket is past its SLA." },
-  { key: "escalated", label: "Escalated", test: (t) => isOpen(t) && t.isEscalated, empty: "No ticket is escalated." },
   { key: "reopened", label: "Reopened", test: (t) => t.status === "reopened", empty: "No customer has reopened a ticket." },
   { key: "done", label: "Resolved", test: (t) => t.status === "resolved" || t.status === "closed", empty: "Nothing is resolved yet." },
 ];
@@ -47,7 +45,7 @@ async function TicketsPage({ searchParams }: PageProps<"/admin/tickets">) {
       </nav>
 
       {list.length ? (
-        <TicketList tickets={list} now={now} href={(t) => `/admin/tickets/${t.id}`} caption={`${view.label} tickets`} />
+        <div className="panel"><TicketList tickets={list} href={(t) => `/admin/tickets/${t.id}`} caption={`${view.label} tickets`} /></div>
       ) : (
         <EmptyState
           icon={CircleCheck}

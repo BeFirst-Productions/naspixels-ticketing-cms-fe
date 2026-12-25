@@ -8,7 +8,7 @@ export default function RouteError({ reset }: { error: Error; reset: () => void 
     <EmptyState
       icon={TriangleAlert}
       title="This screen could not load"
-      body="The service desk did not answer. Your tickets are safe; try again, and if it keeps failing, tell the system admin."
+      body="The service desk did not answer. Your tickets are safe; try again, and if it keeps failing, tell the admin."
       action={<button type="button" className="btn btn-quiet" onClick={reset}>Try again</button>}
     />
   );

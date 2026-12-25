@@ -11,7 +11,6 @@ export function TicketMeta({ t, priority = true }: T & { priority?: boolean }) {
       <span translate="no" className="ref">{t.ticketNo}</span>
       <StatusBadge status={t.status} />
       {priority && <PriorityChip priority={t.priority} />}
-      {t.isEscalated && <span className="badge" data-tone="orange">Escalated</span>}
       <span>Reported <time dateTime={t.createdAt}>{fmtDateTime(t.createdAt)}</time></span>
     </>
   );
@@ -21,7 +20,7 @@ export function Progress({ t }: T) {
   const p = STATUS[t.status].progress;
   const held = t.status === "on_hold" && t.events.findLast((e) => e.note?.startsWith("On hold: "))?.note?.replace(/^On hold: /, "");
   return (
-    <section aria-labelledby="progress" className="well grid gap-lg">
+    <section aria-labelledby="progress" className="panel grid gap-lg" data-tone="accent">
       <div className="grid gap-xs">
         <div className="flex items-baseline justify-between gap-md">
           <h2 id="progress">Progress</h2>
@@ -81,7 +80,7 @@ export function SiteAndDevice({ t }: T) {
     <section aria-labelledby="site" className="panel grid gap-sm">
       <h2 id="site">Site and device</h2>
       <Dl items={([
-        ["Customer", t.customer],
+        ["Company", t.customer],
         ["Showroom", t.showroom],
         ["Address", p.mapUrl ? <a key="a" href={p.mapUrl} target="_blank" rel="noreferrer">{place(p) || "Open the map"}</a> : place(p)],
         ["On site", [p.contactPerson, p.contactPhone].filter(Boolean).join(", ")],

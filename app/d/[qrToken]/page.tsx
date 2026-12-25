@@ -14,7 +14,7 @@ async function Scan({ params }: PageProps<"/d/[qrToken]">): Promise<React.ReactN
     api<{ id: string; customerId: string }>(`/qr/${encodeURIComponent(qrToken)}`),
   ]);
   if (me.role === "customer") redirect(`/portal/products/${d.id}/report`);
-  if (me.role === "admin" || me.role === "super_admin") redirect(`/admin/customers/${d.customerId}#device-${d.id}`);
+  if (me.role === "admin" || me.role === "supervisor") redirect(`/admin/customers/${d.customerId}#device-${d.id}`);
   return redirect("/tech/jobs");
 }
 

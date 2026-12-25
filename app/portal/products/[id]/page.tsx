@@ -17,7 +17,7 @@ async function Product({ params }: PageProps<"/portal/products/[id]">) {
         <Link className="btn hidden md:inline-flex" href={report}>Report an issue</Link>
       </PageHeader>
 
-      <div className="grid gap-x-xl gap-y-xl lg:grid-cols-12">
+      <div className="grid gap-md lg:grid-cols-12">
         <section aria-labelledby="details" className="panel grid content-start gap-sm lg:col-span-5">
           <h2 id="details">Details</h2>
           <Dl items={([

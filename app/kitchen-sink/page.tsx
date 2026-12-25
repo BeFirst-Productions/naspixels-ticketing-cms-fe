@@ -55,7 +55,6 @@ export default function KitchenSink() {
       <Section title="Status and priority">
         <div className="flex flex-wrap gap-xs">{(Object.keys(STATUS) as Status[]).map((s) => <StatusBadge key={s} status={s} />)}</div>
         <div className="flex flex-wrap gap-xs">{(Object.keys(PRIORITY) as Priority[]).map((p) => <PriorityChip key={p} priority={p} />)}</div>
-        <p className="text-sm"><span className="overdue">Overdue by 2 h</span></p>
       </Section>
 
       <Section title="Progress">

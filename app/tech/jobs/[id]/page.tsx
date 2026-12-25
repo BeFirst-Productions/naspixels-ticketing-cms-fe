@@ -6,7 +6,7 @@ import { ResolveForm } from "@/components/job";
 import { Complaint, TicketMeta, Timeline } from "@/components/ticket-parts";
 import { Dl, PageHeader } from "@/components/ui";
 import { api, place, type TicketDetail, type Visit } from "@/lib/api";
-import { fmtDate, fmtDateTime, isOverdue, slaText } from "@/lib/data";
+import { fmtDate, fmtDateTime } from "@/lib/data";
 
 export const metadata = { title: "Job" };
 
@@ -47,7 +47,7 @@ function NextStep({ t }: { t: TicketDetail }) {
   }[t.status as "assigned" | "accepted" | "on_hold"];
   if (!step || !t.next.includes(step.to as TicketDetail["status"])) return null;
   return (
-    <section aria-labelledby="next" className="well grid gap-sm">
+    <section aria-labelledby="next" className="panel grid gap-sm" data-tone="accent">
       <h2 id="next">{step.title}</h2>
       <ApiForm endpoint={`/api/tickets/${t.id}/transition`} values={{ to: step.to }} then="refresh" errors={ERRORS} className="grid gap-md">
         <p className="text-sm text-ink-2">{step.body}</p>
@@ -63,17 +63,15 @@ const visitText = (v: Visit) =>
 
 async function Job({ params }: PageProps<"/tech/jobs/[id]">) {
   const t = await api<TicketDetail>(`/tickets/${(await params).id}`);
-  const now = new Date();
   const p = place(t.place);
   const map = t.place.mapUrl ?? (p ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${t.showroom}, ${p}`)}` : null);
   const u = t.unit;
   const active = t.status === "accepted" || t.status === "in_progress" || t.status === "on_hold";
-  const due = slaText(t, now);
 
   return (
     <>
       <PageHeader title={t.title} back={{ href: "/tech/jobs", label: "Your jobs" }}
-        meta={<><TicketMeta t={t} />{due && <span className={isOverdue(t, now) ? "overdue" : ""}>{due}</span>}</>}>
+        meta={<TicketMeta t={t} />}>
         {t.next.includes("on_hold") && (
           <Sheet title="Put the job on hold" label="Put on hold">
             <ApiForm endpoint={`/api/tickets/${t.id}/transition`} values={{ to: "on_hold" }} then="refresh" errors={ERRORS} className="grid gap-md">
@@ -93,8 +91,8 @@ async function Job({ params }: PageProps<"/tech/jobs/[id]">) {
         )}
       </PageHeader>
       {/* phones read it top to bottom: what to do, the complaint, the report, then where, what, when and the history */}
-      <div className="grid gap-x-xl gap-y-xl lg:grid-cols-12">
-        <div className="grid content-start gap-xl lg:col-span-7">
+      <div className="grid gap-md lg:grid-cols-12">
+        <div className="grid content-start gap-md lg:col-span-7">
           <NextStep t={t} />
           <Complaint t={t} />
           {t.next.includes("resolved") && (
@@ -105,7 +103,7 @@ async function Job({ params }: PageProps<"/tech/jobs/[id]">) {
           )}
         </div>
 
-        <div className="grid content-start gap-xl lg:col-span-5">
+        <div className="grid content-start gap-md lg:col-span-5">
           <section aria-labelledby="site" className="panel grid gap-sm">
             <div className="flex items-center justify-between gap-md">
               <h2 id="site">Site</h2>
@@ -116,7 +114,7 @@ async function Job({ params }: PageProps<"/tech/jobs/[id]">) {
               )}
             </div>
             <Dl items={([
-              ["Customer", t.customer],
+              ["Company", t.customer],
               ["Showroom", t.showroom],
               ["Address", p],
               ["On-site contact", t.place.contactPerson],

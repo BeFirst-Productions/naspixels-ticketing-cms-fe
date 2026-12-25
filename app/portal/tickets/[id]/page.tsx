@@ -33,8 +33,8 @@ async function TrackTicket({ params }: PageProps<"/portal/tickets/[id]">) {
   return (
     <>
       <PageHeader title={t.title} back={{ href: "/portal/tickets", label: "Your tickets" }} meta={<TicketMeta t={t} priority={false} />} />
-      <div className="grid gap-x-xl gap-y-xl lg:grid-cols-12">
-        <div className="grid content-start gap-xl lg:col-span-8">
+      <div className="grid gap-md lg:grid-cols-12">
+        <div className="grid content-start gap-md lg:col-span-8">
           <Progress t={t} />
 
           {t.status === "resolved" && (
@@ -98,7 +98,7 @@ async function TrackTicket({ params }: PageProps<"/portal/tickets/[id]">) {
           <Complaint t={t} />
           <Timeline t={t} />
         </div>
-        <div className="grid content-start gap-xl lg:col-span-4">
+        <div className="grid content-start gap-md lg:col-span-4">
           <Technician t={t} />
           <SiteAndDevice t={t} />
         </div>

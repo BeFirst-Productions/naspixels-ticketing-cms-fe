@@ -2,6 +2,7 @@
 // The proxy has already checked the token for this page load, so a 401 here is rare and shows the error page.
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { decodeJwt } from "jose";
 import type { Priority, Status } from "./data";
 
 const API = process.env.API_URL ?? "http://127.0.0.1:4000";
@@ -14,42 +15,51 @@ export async function api<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-// GET /me
-export type Me = { id: string; email: string; role: "super_admin" | "admin" | "technician" | "customer"; fullName: string; customerId: string | null; company: string | null };
+// Only chooses what to show, so the role in the token is enough: the proxy checked it for this page load, and the API checks again.
+export async function isAdmin() {
+  const token = (await cookies()).get("nas_at")?.value;
+  return !!token && decodeJwt(token).role === "admin";
+}
 
-// apps/api/src/modules/reports.ts: every report is a table; rows may carry more keys than the columns (an id for a link)
-export type ReportCol = { key: string; label: string; kind?: "num" | "pct" | "hours" | "date" };
+// GET /me
+export type Me = { id: string; email: string; role: "admin" | "supervisor" | "technician" | "customer"; fullName: string; customerId: string | null; company: string | null; showroom: string | null };
+
+// Backend/api/src/modules/reports.ts: every report is a table; rows may carry more keys than the columns (an id for a link)
+export type ReportCol = { key: string; label: string; kind?: "num" | "hours" | "date" };
 export type Report = { title: string; columns: ReportCol[]; rows: Record<string, string | number | null>[] };
 
-// apps/api/src/modules/notifications.ts
+// Backend/api/src/modules/notifications.ts
 export type Notice = { id: string; ticketId: string | null; type: string; title: string; body: string | null; at: string; readAt: string | null };
 
-// the shapes apps/api/src/modules/customers.ts and devices.ts answer with
+// the shapes Backend/api/src/modules/customers.ts and devices.ts answer with
 export type AccountState = "invited" | "expired" | "active" | "deactivated";
 export type Account = { email: string; state: AccountState; expiresAt: string | null; lastLoginAt: string | null } | null;
-export type DeviceKind = "indoor_panel" | "outdoor_screen" | "cob_video_wall" | "kiosk" | "other";
-export type CustomerRow = { id: string; companyName: string; contactName: string | null; email: string; showrooms: number; devices: number; account: Account };
+// the desk's lists (Backend/api/src/modules/customers.ts): `used` and `installed` say what still points at an entry
+export type CatalogEntry = { id: string; name: string; model: string | null; pixelPitch: string | null; installed: number };
+export type FaultCategory = { id: string; name: string; isActive: boolean; used: number };
+// `logins`: how many of its showrooms have a login
+export type CustomerRow = { id: string; companyName: string; address: string | null; showrooms: number; devices: number; logins: number };
+// each showroom has its own login, which sees only that showroom
 export type Showroom = {
   id: string; name: string; address: string | null; city: string | null; emirate: string | null; mapUrl: string | null;
-  contactPerson: string | null; contactPhone: string | null;
+  contactPerson: string | null; contactPhone: string | null; account: Account;
 };
+// an installed unit: name, model and pixel pitch come from its device list entry (catalogId)
 export type Device = {
-  id: string; showroomId: string; name: string; category: DeviceKind; model: string | null; serialNumber: string; pixelPitch: string | null;
+  id: string; showroomId: string; catalogId: string | null; name: string; model: string | null; serialNumber: string; pixelPitch: string | null;
   size: string | null; installDate: string | null; warrantyUntil: string | null; notes: string | null;
 };
-export type Customer = Omit<CustomerRow, "showrooms" | "devices"> & {
-  phone: string | null; address: string | null; notes: string | null; showrooms: Showroom[]; devices: Device[];
-};
-export type Product = Omit<Device, "showroomId" | "notes"> & {
+export type Customer = { id: string; companyName: string; address: string | null; notes: string | null; showrooms: Showroom[]; devices: Device[] };
+export type Product = Omit<Device, "showroomId" | "notes" | "catalogId"> & {
   inWarranty: boolean; showroom: Pick<Showroom, "id" | "name" | "address" | "city" | "emirate">; customer: { id: string; name: string } | null;
   openTickets?: number;
 };
 export type ProductDetail = Product & { history: { id: string; ticketNo: string; title: string; status: Status; createdAt: string }[] };
 
-// and apps/api/src/modules/tickets.ts
+// and Backend/api/src/modules/tickets.ts
 export type Category = { id: string; name: string };
 export type TicketRow = {
-  id: string; ticketNo: string; title: string; status: Status; priority: Priority; isEscalated: boolean; createdAt: string; slaDueAt: string | null;
+  id: string; ticketNo: string; title: string; status: Status; priority: Priority; createdAt: string;
   customer: string; showroom: string; device: string; model: string | null; technician: string | null;
   // the next booked visit that hasn't happened yet
   visitAt: string | null;
@@ -78,17 +88,16 @@ export type TicketDetail = Omit<TicketRow, "technician"> & {
   // closed tickets: the last moment the customer can report it again
   reopenUntil: string | null;
   canRate: boolean;
-  // staff: the ticket is open and not escalated yet
-  canEscalate: boolean;
 };
 
-// and apps/api/src/modules/desk.ts
+// and Backend/api/src/modules/desk.ts
 export type TechnicianRow = {
-  id: string; name: string; email: string; phone: string | null; isActive: boolean;
-  openJobs: number; overdue: number; resolved30: number; rating: number | null; ratings: number;
+  id: string; name: string; email: string; phone: string | null; isActive: boolean; account: NonNullable<Account>;
+  openJobs: number; resolved30: number; rating: number | null; ratings: number;
 };
+export type SupervisorRow = { id: string; name: string; phone: string | null; account: NonNullable<Account> };
 export type Settings = {
-  id: string; slaHours: Record<Priority, number>; closureRequiresAdmin: boolean; reopenWindowDays: number; tempPasswordTtlHours: number;
+  id: string; closureRequiresAdmin: boolean; reopenWindowDays: number;
 };
 
 // "Al Quoz Industrial 3, Dubai": the street part, then the city (or the emirate when no city was given)

@@ -15,7 +15,7 @@ export function PriorityChip({ priority }: { priority: Priority }) {
   return <span className="chip" data-priority={priority}><Bars size={16} strokeWidth={2} aria-hidden="true" />{PRIORITY[priority]}</span>;
 }
 
-// back.narrow: only below 64rem, where the admin sidebar isn't there to go back with
+// back.narrow: only below 64rem, where the desk's sections aren't in the top bar to go back with
 export function PageHeader({ title, back, children, meta }: { title: React.ReactNode; back?: { href: string; label: string; narrow?: boolean }; children?: React.ReactNode; meta?: React.ReactNode }) {
   return (
     <header className="mb-lg grid gap-xs">
@@ -65,7 +65,7 @@ export function Stepper({ status }: { status: Status }) {
         return (
           <li key={label} className="flex items-center gap-sm md:grid md:content-start md:items-start md:justify-items-start md:gap-xs" aria-current={current ? "step" : undefined}>
             <span
-              className={`grid size-6 place-items-center rounded-pill ${done ? "bg-accent text-accent-ink" : current ? "bg-paper shadow-[inset_0_0_0_2px_var(--color-link)]" : "bg-paper-3"}`}
+              className={`grid size-6 place-items-center rounded-pill ${done ? "bg-[image:var(--gradient-accent)] text-on-accent-strong" : current ? "bg-paper shadow-[inset_0_0_0_2px_var(--color-link)]" : "bg-paper-3"}`}
               aria-hidden="true"
             >
               {done && <Check size={14} strokeWidth={2.5} />}
@@ -98,7 +98,8 @@ export function Section({ title, action, children, className = "" }: { title: st
   const id = title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return (
     <section className={`panel grid content-start gap-md ${className}`} aria-labelledby={id}>
-      <div className="flex items-center justify-between gap-md">
+      {/* the actions drop under a title they would squeeze */}
+      <div className="flex flex-wrap items-center justify-between gap-x-md gap-y-xs">
         <h2 id={id}>{title}</h2>
         {action}
       </div>

@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Camera, Moon, Sun, SunMoon, X } from "lucide-react";
+import { Camera, Eye, EyeOff, Moon, Sun, SunMoon, X } from "lucide-react";
 import { HOME, safeNext, type DbRole } from "@/lib/home";
 
 // Marks every invalid field in a form or one of its fieldsets and shows its message; returns the first invalid field,
@@ -41,7 +42,8 @@ export function PendingForm({ children, className = "", note = "Nothing was sent
       }}
     >
       {children}
-      <p id={id} className="help mt-sm" role="status" aria-live="polite">{msg}</p>
+      {/* empty, it leaves the layout (no dead strip at the foot of a panel) but stays in the tree, so a message is still announced */}
+      <p id={id} className="help mt-sm empty:absolute" role="status" aria-live="polite">{msg}</p>
     </form>
   );
 }
@@ -76,19 +78,28 @@ export async function apiCall(endpoint: string, method: string, body?: unknown) 
 // Sends the named fields (plus `values`) as JSON to the API. Success: a response with a role (sign-in, password change)
 // opens ?next= or that role's home; otherwise `then` is "refresh" (close the sheet, reload the page's data), a path to
 // open (":id" becomes the new record's id) or a message to show. Errors show `errors[code]`. `saved` is said after a refresh.
-export function ApiForm({ children, className = "", endpoint, method = "POST", values, then, errors = {}, tokenFromPath = false, saved = "" }: {
+// onDone (from client components only): what to do with a saved form, in place of `then`
+export function ApiForm({ children, className = "", endpoint, method = "POST", values, then, errors = {}, tokenFromPath = false, saved = "", onDone }: {
   children: React.ReactNode; className?: string; endpoint: string; method?: "POST" | "PATCH" | "DELETE"; values?: Record<string, unknown>;
   then: string; errors?: Record<string, string>; tokenFromPath?: boolean; saved?: string;
+  onDone?: (body: Record<string, unknown>, data: Record<string, unknown>) => void;
 }) {
   const [msg, setMsg] = useState("");
+  // the message is an error (red, like a field's) until the next send
+  const [failed, setFailed] = useState(false);
+  // the submit button spins while this is set (globals.css); "Sending…" is then for screen readers only
+  const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const id = useId();
   const router = useRouter();
   return (
     <form
       className={className}
+      // a click before the script loads sends the form natively: POST keeps a password out of the address and history
+      method="post"
       noValidate
       aria-describedby={id}
+      aria-busy={pending}
       onSubmit={async (e) => {
         e.preventDefault();
         const form = e.currentTarget;
@@ -96,34 +107,50 @@ export function ApiForm({ children, className = "", endpoint, method = "POST", v
         const body = { ...nest(new FormData(form)), ...values };
         if (tokenFromPath) body.token = decodeURIComponent(location.pathname.split("/").pop() ?? "");
         busy.current = true;
+        setPending(true);
+        setFailed(false);
         setMsg("Sending…");
+        // a page about to load keeps the spinner until it does
+        // shortcut: Back to a page the browser kept in memory would still spin; reset on pageshow if that shows up
+        let leaving = false;
+        const leave = (url: string, how: "replace" | "assign" = "replace") => { leaving = true; location[how](url); };
         try {
           const { res, data } = await apiCall(endpoint, method, body);
           if (res.ok) {
+            if (onDone) {
+              form.reset();
+              setMsg("");
+              return onDone(body, data);
+            }
             // full page loads after sign-in, so nothing the router cached under the old identity survives;
             // replace, so Back never returns to the sign-in or change-password form
-            if (data.scope === "password_change") return location.replace("/change-password");
-            if (data.role) return location.replace(safeNext(new URLSearchParams(location.search).get("next")) ?? HOME[data.role as DbRole]);
+            if (data.scope === "password_change") return leave("/change-password");
+            if (data.role) return leave(safeNext(new URLSearchParams(location.search).get("next")) ?? HOME[data.role as DbRole]);
             if (then === "refresh") {
               form.reset();
               setMsg(saved);
-              form.closest("dialog")?.close();
+              // a sheet opened from another sheet (the phone's showroom menu) closes the whole stack
+              for (let d = form.closest("dialog"); d; d = d.parentElement?.closest("dialog") ?? null) d.close();
               return router.refresh();
             }
-            if (then.startsWith("/")) return location.assign(then.replace(":id", data.id));
+            if (then.startsWith("/")) return leave(then.replace(":id", data.id), "assign");
             form.reset();
             return setMsg(then);
           }
+          setFailed(true);
           setMsg(errors[data.error] ?? data.issues?.[0]?.message ?? "That didn't work. Try again in a moment.");
         } catch {
+          setFailed(true);
           setMsg("Can't reach the server. Check your connection and try again.");
         } finally {
           busy.current = false;
+          if (!leaving) setPending(false);
         }
       }}
     >
       {children}
-      <p id={id} className="help mt-sm" role="status" aria-live="polite">{msg}</p>
+      {/* empty, it leaves the layout (no dead strip at the foot of a panel) but stays in the tree, so a message is still announced */}
+      <p id={id} className={`help mt-sm empty:absolute${pending ? " sr-only" : ""}`} data-state={failed ? "error" : undefined} role="status" aria-live="polite">{msg}</p>
     </form>
   );
 }
@@ -214,14 +241,99 @@ export function ModeToggle() {
   );
 }
 
+// the submit of a delete that can't be undone: disabled until the phrase is typed. Case and spacing don't count,
+// since phone keyboards capitalise the first letter. The field has no name, so ApiForm never sends it.
+// A password field with a show/hide button. The label stays "Show password"; aria-pressed says whether it is shown.
+export function PasswordInput(props: Omit<React.ComponentProps<"input">, "type" | "className">) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <input {...props} type={shown ? "text" : "password"} className="input pr-[44px]" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+      <button type="button" className="absolute inset-y-0 right-0 grid w-[44px] place-items-center rounded-md text-muted hover:text-ink focus-visible:outline-offset-[-3px]"
+        aria-label="Show password" aria-pressed={shown} aria-controls={props.id} onClick={() => setShown((v) => !v)}>
+        {shown ? <EyeOff size={18} strokeWidth={1.75} aria-hidden="true" /> : <Eye size={18} strokeWidth={1.75} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}
+
+const ADD = "+add";
+const noSubscribe = () => () => {};
+
+// A dropdown of one of the desk's lists whose first entry adds to it: "+ Add new kind" opens a sheet over the form it
+// sits in, and the new entry is saved, joins the list and is chosen, while the form behind keeps what was typed.
+// `children` are the new entry's fields; `show` names the ones that make its label ("name", "model" → "Hall panel, NP-1").
+export function AddableSelect({ id, name, label, noun, options, defaultValue = "", placeholder, required, error, help = "", endpoint, show = ["name"], errors, className = "", children }: {
+  id: string; name: string; label: string; noun: string; options: { value: string; label: string }[]; defaultValue?: string; placeholder: string;
+  required?: boolean; error?: string; help?: string; endpoint: string; show?: string[]; errors?: Record<string, string>; className?: string; children: React.ReactNode;
+}) {
+  const [list, setList] = useState(options);
+  const [value, setValue] = useState(defaultValue);
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  // the sheet goes to the end of the page, so its form isn't inside the form behind; only in the browser
+  const browser = useSyncExternalStore(noSubscribe, () => true, () => false);
+  return (
+    <div className={`field ${className}`}>
+      <label className="label" htmlFor={id}>{label}{!required && <> <small>optional</small></>}</label>
+      {/* choosing "Add" opens the sheet and leaves the choice as it was */}
+      <select id={id} name={name} className="input" required={required} data-error={error} aria-describedby={`${id}-help`} value={value}
+        onChange={(e) => (e.target.value === ADD ? ref.current?.showModal() : setValue(e.target.value))}>
+        <option value="" disabled hidden>{placeholder}</option>
+        <option value={ADD}>+ Add new {noun}</option>
+        {list.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      <p className="help" id={`${id}-help`}>{help}</p>
+      {browser && createPortal(
+        // a submit inside stops here: the form behind must not hear it
+        <dialog ref={ref} className="sheet" aria-labelledby={titleId} onSubmit={(e) => e.stopPropagation()} onClick={(e) => e.target === ref.current && ref.current?.close()}>
+          <div className="mb-md flex items-center justify-between gap-md">
+            <h2 id={titleId}>New {noun}</h2>
+            <button type="button" className="icon-btn" aria-label="Close" onClick={() => ref.current?.close()}><X size={20} strokeWidth={1.75} aria-hidden="true" /></button>
+          </div>
+          <ApiForm endpoint={endpoint} then="" errors={errors} className="grid gap-md" onDone={(body, data) => {
+            const added = { value: String(data.id), label: show.map((k) => body[k]).filter(Boolean).join(", ") };
+            setList((l) => [...l, added].sort((a, b) => a.label.localeCompare(b.label)));
+            setValue(added.value);
+            ref.current?.close();
+          }}>
+            {children}
+            <button type="submit" className="btn mt-xs w-full sm:w-auto">Add to the list</button>
+          </ApiForm>
+        </dialog>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
+export function TypeToConfirm({ phrase, label }: { phrase: string; label: string }) {
+  const [typed, setTyped] = useState("");
+  const id = useId();
+  const norm = (x: string) => x.trim().replace(/\s+/g, " ").toLowerCase();
+  const ok = norm(typed) === norm(phrase);
+  return (
+    <>
+      <div className="field">
+        <label className="label" htmlFor={id}>Type “<span translate="no">{phrase}</span>” to confirm</label>
+        <input id={id} className="input" value={typed} onChange={(e) => setTyped(e.target.value)}
+          autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-describedby={`${id}-help`} />
+        <p className="help" id={`${id}-help`}>{ok ? "" : "The delete button turns on once it matches."}</p>
+      </div>
+      <button type="submit" className="btn btn-danger mt-xs w-full sm:w-auto" disabled={!ok}>{label}</button>
+    </>
+  );
+}
+
 // a bottom sheet on phones, a centred dialog from 48rem
-// `name` is the trigger's full accessible name when its label repeats down a list ("Edit" → "Edit Showroom A")
-export function Sheet({ label, name, title, className = "btn-quiet", children }: { label: string; name?: string; title: string; className?: string; children: React.ReactNode }) {
+// `name` is the trigger's full accessible name when its label repeats down a list ("Edit" → "Edit Showroom A");
+// an icon label (a `.btn-icon` row action) shows it as the tooltip too
+export function Sheet({ label, name, title, className = "btn-quiet", children }: { label: React.ReactNode; name?: string; title: string; className?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   return (
     <>
-      <button type="button" className={`btn ${className}`} aria-label={name} aria-haspopup="dialog" onClick={() => ref.current?.showModal()}>{label}</button>
+      <button type="button" className={`btn ${className}`} aria-label={name} title={typeof label === "string" ? undefined : name} aria-haspopup="dialog" onClick={() => ref.current?.showModal()}>{label}</button>
       <dialog ref={ref} className="sheet" aria-labelledby={id} onClick={(e) => e.target === ref.current && ref.current?.close()}>
         <div className="mb-md flex items-center justify-between gap-md">
           <h2 id={id}>{title}</h2>

@@ -1,8 +1,5 @@
 import type { NextConfig } from "next";
 
-// one .env for the whole repo; variables already set in the shell win
-try { process.loadEnvFile("../../.env"); } catch {}
-
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,

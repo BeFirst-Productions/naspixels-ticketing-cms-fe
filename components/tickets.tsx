@@ -1,17 +1,13 @@
 import Link from "next/link";
 import type { TicketRow } from "@/lib/api";
-import { NOW, isOverdue, slaText } from "@/lib/data";
+import { fmtShort } from "@/lib/data";
 import { PriorityChip, StatusBadge } from "./ui";
 
-function Sla({ t, now }: { t: TicketRow; now: Date }) {
-  const text = slaText(t, now);
-  if (!text) return <span className="text-muted">None</span>;
-  return <span className={isOverdue(t, now) ? "overdue" : "text-ink-2"}>{text}</span>;
-}
+const Reported = ({ t }: { t: TicketRow }) => <time className="text-ink-2" dateTime={t.createdAt}>{fmtShort(t.createdAt)}</time>;
 
-// one list, two shapes: a table from 48rem, tappable cards below it
-export function TicketList({ tickets, href, caption, who = "technician", now = NOW }: {
-  tickets: TicketRow[]; href: (t: TicketRow) => string; caption: string; who?: "technician" | "customer"; now?: Date;
+// one list, two shapes: a table from 48rem, rows below it; the caller puts it in a panel
+export function TicketList({ tickets, href, caption, who = "technician" }: {
+  tickets: TicketRow[]; href: (t: TicketRow) => string; caption: string; who?: "technician" | "customer";
 }) {
   return (
     <>
@@ -23,9 +19,9 @@ export function TicketList({ tickets, href, caption, who = "technician", now = N
               <th scope="col">Ticket</th>
               <th scope="col">Site and device</th>
               <th scope="col">Priority</th>
+              <th scope="col">Reported</th>
+              <th scope="col">{who === "technician" ? "Technician" : "Company"}</th>
               <th scope="col">Status</th>
-              <th scope="col">{who === "technician" ? "Technician" : "Customer"}</th>
-              <th scope="col">SLA</th>
             </tr>
           </thead>
           <tbody>
@@ -42,18 +38,18 @@ export function TicketList({ tickets, href, caption, who = "technician", now = N
                   <span className="block text-muted">{t.device}</span>
                 </td>
                 <td><PriorityChip priority={t.priority} /></td>
-                <td><StatusBadge status={t.status} /></td>
+                <td className="whitespace-nowrap"><Reported t={t} /></td>
                 <td>{who === "technician" ? (t.technician ?? <span className="text-muted">Unassigned</span>) : t.customer}</td>
-                <td className="whitespace-nowrap"><Sla t={t} now={now} /></td>
+                <td><StatusBadge status={t.status} /></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <ul className="grid gap-xs md:hidden" aria-label={caption}>
+      <ul className="rows md:hidden" aria-label={caption}>
         {tickets.map((t) => (
           <li key={t.id}>
-            <Link className="card grid gap-xs" href={href(t)}>
+            <Link className="row-link grid gap-xs" href={href(t)}>
               <span className="flex items-center justify-between gap-sm">
                 <span translate="no" className="ref text-muted">{t.ticketNo}</span>
                 <StatusBadge status={t.status} />
@@ -62,7 +58,7 @@ export function TicketList({ tickets, href, caption, who = "technician", now = N
               <span className="text-sm text-ink-2">{t.showroom}, {t.device}</span>
               <span className="flex flex-wrap items-center gap-sm text-sm">
                 <PriorityChip priority={t.priority} />
-                <Sla t={t} now={now} />
+                <Reported t={t} />
                 {who === "technician" && <span className="ml-auto text-muted">{t.technician ?? "Unassigned"}</span>}
               </span>
             </Link>

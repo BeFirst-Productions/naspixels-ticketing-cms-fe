@@ -1,5 +1,5 @@
 "use client";
-// The customer's complaint (docs/SCAFFOLD.md §7): file the ticket, then send each photo straight to storage
+// The customer's complaint (Backend/docs/SCAFFOLD.md §7): file the ticket, then send each photo straight to storage
 // (presign → PUT → confirm), shrunk on the phone first so three photos go up in seconds on mobile data.
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
@@ -57,7 +57,7 @@ export function ReportForm({ devices, deviceId, categories }: { devices: Device[
 
   if (done) {
     return (
-      <section aria-labelledby={`${id}-done`} className="well grid max-w-[36rem] justify-items-start gap-md">
+      <section aria-labelledby={`${id}-done`} className="panel grid max-w-[36rem] justify-items-start gap-md" data-tone="accent">
         <CircleCheck size={28} strokeWidth={1.75} className="text-accent" aria-hidden="true" />
         <h2 id={`${id}-done`} ref={heading} tabIndex={-1} className="outline-none">Complaint sent</h2>
         <p>Your ticket number is <strong translate="no" className="ref text-xl">{done.ticketNo}</strong>. The service desk reviews it and assigns a technician.</p>

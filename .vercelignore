@@ -1,18 +1,14 @@
-# Vercel uploads the whole repo (both projects build from it); keep secrets and local output out
+# keep secrets and local output out of the upload
 .env
 .env.*
 !.env.example
-**/node_modules
-**/.next
-**/.next-e2e
-**/test-results
-**/playwright-report
-apps/api/.files
-packages/db/.pglite
+node_modules
+.next
+.next-e2e
+test-results
+playwright-report
 .claude
 .playwright-cli
 .taste-skill
 .hallmark
-**/.hallmark
 shots
-apps/api/app.mjs

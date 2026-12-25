@@ -1,11 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bell, LogOut, User } from "lucide-react";
+import { isAdmin } from "@/lib/api";
 import { NAV, type Role } from "@/lib/nav";
 import { InstallPrompt } from "./install";
-import { Live as LiveUpdates, UnreadCount } from "./live";
+import { Live as LiveUpdates } from "./live";
 import { Nav, NavStatic } from "./nav";
-import { SignOut } from "./ui";
 
 function Wordmark({ role }: { role: Role }) {
   // shortcut: text wordmark until the official NAS Pixels logo file arrives
@@ -16,28 +15,21 @@ function Wordmark({ role }: { role: Role }) {
   );
 }
 
+// the desk's sections depend on who is signed in: an admin has two more (Supervisors, Settings)
+const DeskNav = async (props: React.ComponentProps<typeof Nav>) => <Nav {...props} admin={await isAdmin()} />;
+
 function Live(props: React.ComponentProps<typeof Nav>) {
-  return <Suspense fallback={<NavStatic {...props} />}><Nav {...props} /></Suspense>;
+  return <Suspense fallback={<NavStatic {...props} />}>{props.role === "admin" && props.kind === "top" ? <DeskNav {...props} /> : <Nav {...props} />}</Suspense>;
 }
 
 export function Shell({ role, children }: { role: Role; children: React.ReactNode }) {
   return (
     <div className="shell" data-role={role}>
       <a className="skip" href="#main">Skip to content</a>
-      {role === "admin" && (
-        <aside className="sidebar" aria-label="Admin">
-          <Wordmark role={role} />
-          <nav aria-label="Main" className="flex-1"><Live kind="side" role={role} /></nav>
-          <div className="grid gap-3xs">
-            <Link className="navlink" href="/admin/alerts"><Bell size={18} strokeWidth={1.75} aria-hidden="true" />Alerts<UnreadCount /></Link>
-            <Link className="navlink" href="/admin/profile"><User size={18} strokeWidth={1.75} aria-hidden="true" />Profile</Link>
-            <SignOut className="navlink"><LogOut size={18} strokeWidth={1.75} aria-hidden="true" />Sign out</SignOut>
-          </div>
-        </aside>
-      )}
+      {/* one bar for every role: the sections join it from 48rem (the desk's from 64rem); phones have the bottom tabs */}
       <header className="topbar">
         <Wordmark role={role} />
-        {role !== "admin" && <Live kind="top" role={role} />}
+        <Live kind="top" role={role} />
         <Live kind="icons" role={role} />
       </header>
       <main id="main" className="main">
