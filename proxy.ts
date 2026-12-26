@@ -8,6 +8,7 @@ const PUBLIC = ["/login", "/forgot-password", "/reset-password", "/unavailable"]
 const AREAS: [string, DbRole[]][] = [
   ["/admin/customers/new", ["admin"]],
   ["/admin/supervisors", ["admin"]],
+  ["/admin/notifications", ["admin"]],
   ["/admin/settings", ["admin"]],
   ["/admin/audit", ["admin"]],
   ["/admin", ["admin", "supervisor"]],

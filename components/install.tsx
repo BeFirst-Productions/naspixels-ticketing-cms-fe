@@ -14,20 +14,30 @@ if (typeof window !== "undefined") {
   addEventListener("appinstalled", () => { offer = null; localStorage.setItem("install", "done"); changed(); });
 }
 
+// iPadOS reports itself as a Mac; a touch screen gives it away
+export const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+
 type State = "none" | "prompt" | "ios";
 function state(): State {
   const installed = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone || localStorage.getItem("install") === "done";
   if (installed) return "none";
   if (offer) return "prompt";
-  // iPadOS reports itself as a Mac; a touch screen gives it away
-  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) ? "ios" : "none";
+  return isIos() ? "ios" : "none";
 }
 const useInstall = () => useSyncExternalStore((f) => { subs.add(f); return () => void subs.delete(f); }, state, () => "none" as State);
+
+const useDismissed = () => useSyncExternalStore((f) => { subs.add(f); return () => void subs.delete(f); }, () => !!localStorage.getItem("install"), () => true);
+// whether the shell's offer is on screen, so another one waits for it
+export function useInstallBanner() {
+  const s = useInstall();
+  const dismissed = useDismissed();
+  return s !== "none" && !dismissed;
+}
 
 // `banner`: the shell's one-time offer, gone for good once dismissed; without it (the profile page) it always shows
 export function InstallPrompt({ banner = false }: { banner?: boolean }) {
   const s = useInstall();
-  const dismissed = useSyncExternalStore((f) => { subs.add(f); return () => void subs.delete(f); }, () => !!localStorage.getItem("install"), () => true);
+  const dismissed = useDismissed();
   if (s === "none" || (banner && dismissed)) return null;
   const install = async () => {
     await offer?.prompt();
@@ -49,13 +59,11 @@ export function InstallPrompt({ banner = false }: { banner?: boolean }) {
   );
 }
 
-// production only: in development a cached build file would hide your edits, so a worker left by a production run on
-// the same address is removed
+// "?dev": in development a cached build file would hide your edits, so that worker only shows notifications
 export function ServiceWorker() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    if (process.env.NODE_ENV === "production") void navigator.serviceWorker.register("/sw.js").catch(() => {});
-    else void navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => void r.unregister()));
+    void navigator.serviceWorker.register(process.env.NODE_ENV === "production" ? "/sw.js" : "/sw.js?dev").catch(() => {});
   }, []);
   return null;
 }

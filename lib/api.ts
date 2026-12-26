@@ -64,6 +64,16 @@ export type TicketRow = {
   // the next booked visit that hasn't happened yet
   visitAt: string | null;
 };
+// GET /tickets?view&q&page: one page, and how many tickets each view holds (today and visits: technicians only)
+export type TicketView = "all" | "open" | "new" | "unassigned" | "reopened" | "done" | "resolved" | "closed" | "active" | "hold" | "today" | "visits";
+export type TicketPage = { rows: TicketRow[]; total: number; page: number; pageSize: number; counts: Record<TicketView, number> };
+// ?page= from the address: anything but a page number is page 1
+export const pageNo = (page?: string | string[]) => {
+  const n = Number(page);
+  return Number.isInteger(n) && n > 0 && n <= 100_000 ? `${n}` : "1";
+};
+export const ticketPage = (view: TicketView, page?: string | string[], q = "") =>
+  api<TicketPage>(`/tickets?${new URLSearchParams({ view, q, page: pageNo(page) })}`);
 export type TicketEvent = {
   id: string; at: string; type: "status_change" | "assigned" | "comment" | "priority" | "escalated" | "attachment";
   fromStatus: Status | null; toStatus: Status | null; note: string | null; meta: { kind?: AttachmentKind; mime?: string } | null; internal: boolean; by: string;
@@ -98,6 +108,14 @@ export type TechnicianRow = {
 export type SupervisorRow = { id: string; name: string; phone: string | null; account: NonNullable<Account> };
 export type Settings = {
   id: string; closureRequiresAdmin: boolean; reopenWindowDays: number;
+};
+
+export type SentMessage = { id: string; at: string; by: string | null; to: string[]; title: string; body: string | null; people: number; devices: number };
+export type SentPage = { rows: SentMessage[]; total: number; page: number; pageSize: number };
+// Backend/api/src/modules/messages.ts: who a notification can go to, and the latest ones sent
+export type Messages = {
+  people: { id: string; name: string; role: Me["role"]; company: string | null; showroom: string | null; devices: number }[];
+  sent: SentMessage[]; total: number;
 };
 
 // "Al Quoz Industrial 3, Dubai": the street part, then the city (or the emirate when no city was given)

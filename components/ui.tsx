@@ -15,12 +15,12 @@ export function PriorityChip({ priority }: { priority: Priority }) {
   return <span className="chip" data-priority={priority}><Bars size={16} strokeWidth={2} aria-hidden="true" />{PRIORITY[priority]}</span>;
 }
 
-// back.narrow: only below 64rem, where the desk's sections aren't in the top bar to go back with
+// back.narrow: only below 72rem, where the desk's sections aren't in the top bar to go back with
 export function PageHeader({ title, back, children, meta }: { title: React.ReactNode; back?: { href: string; label: string; narrow?: boolean }; children?: React.ReactNode; meta?: React.ReactNode }) {
   return (
     <header className="mb-lg grid gap-xs">
       {back && (
-        <Link href={back.href} className={`-ml-2xs inline-flex w-fit items-center gap-2xs rounded-sm px-2xs py-3xs text-sm text-muted no-underline hover:text-ink${back.narrow ? " lg:hidden" : ""}`}>
+        <Link href={back.href} className={`-ml-2xs inline-flex w-fit items-center gap-2xs rounded-sm px-2xs py-3xs text-sm text-muted no-underline hover:text-ink${back.narrow ? " min-[72rem]:hidden" : ""}`}>
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />{back.label}
         </Link>
       )}

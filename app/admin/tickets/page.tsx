@@ -2,28 +2,26 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/page-skeleton";
 import Link from "next/link";
 import { CircleCheck, Search } from "lucide-react";
-import { TicketList } from "@/components/tickets";
+import { Pager, TicketList } from "@/components/tickets";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { api, type TicketRow } from "@/lib/api";
-import { isOpen } from "@/lib/data";
+import { ticketPage, type TicketView } from "@/lib/api";
 
 export const metadata = { title: "Tickets" };
 
-const VIEWS: { key: string; label: string; test: (t: TicketRow, now: Date) => boolean; empty: string }[] = [
-  { key: "open", label: "All open", test: isOpen, empty: "Every ticket is resolved or closed." },
-  { key: "new", label: "New", test: (t) => t.status === "new" || t.status === "under_review", empty: "No complaint is waiting for validation." },
-  { key: "unassigned", label: "Unassigned", test: (t) => isOpen(t) && !t.technician, empty: "Every open ticket has a technician." },
-  { key: "reopened", label: "Reopened", test: (t) => t.status === "reopened", empty: "No customer has reopened a ticket." },
-  { key: "done", label: "Resolved", test: (t) => t.status === "resolved" || t.status === "closed", empty: "Nothing is resolved yet." },
+const VIEWS: { key: TicketView; label: string; empty: string }[] = [
+  { key: "open", label: "All open", empty: "Every ticket is resolved or closed." },
+  { key: "new", label: "New", empty: "No complaint is waiting for validation." },
+  { key: "unassigned", label: "Unassigned", empty: "Every open ticket has a technician." },
+  { key: "reopened", label: "Reopened", empty: "No customer has reopened a ticket." },
+  { key: "done", label: "Resolved", empty: "Nothing is resolved yet." },
 ];
 
 async function TicketsPage({ searchParams }: PageProps<"/admin/tickets">) {
-  const { view: v, q: rawQ } = await searchParams;
+  const { view: v, q: rawQ, page } = await searchParams;
   const view = VIEWS.find((x) => x.key === v) ?? VIEWS[0];
-  const q = (typeof rawQ === "string" ? rawQ : "").trim().toLowerCase();
-  const all = await api<TicketRow[]>("/tickets");
-  const now = new Date();
-  const list = all.filter((t) => view.test(t, now)).filter((t) => !q || `${t.ticketNo} ${t.title} ${t.customer}`.toLowerCase().includes(q));
+  const q = (typeof rawQ === "string" ? rawQ : "").trim().slice(0, 200);
+  const list = await ticketPage(view.key, page, q);
+  const here = view.key === "open" ? "/admin/tickets" : `/admin/tickets?view=${view.key}`;
 
   return (
     <>
@@ -39,19 +37,22 @@ async function TicketsPage({ searchParams }: PageProps<"/admin/tickets">) {
       <nav className="tabs mb-lg" aria-label="Ticket views">
         {VIEWS.map((x) => (
           <Link key={x.key} href={x.key === "open" ? "/admin/tickets" : `/admin/tickets?view=${x.key}`} aria-current={x.key === view.key ? "page" : undefined}>
-            {x.label}{" "}<span className="num text-muted">{all.filter((t) => x.test(t, now)).length}</span>
+            {x.label}{" "}<span className="num text-muted">{list.counts[x.key]}</span>
           </Link>
         ))}
       </nav>
 
-      {list.length ? (
-        <div className="panel"><TicketList tickets={list} href={(t) => `/admin/tickets/${t.id}`} caption={`${view.label} tickets`} /></div>
+      {list.rows.length ? (
+        <>
+          <div className="panel"><TicketList tickets={list.rows} href={(t) => `/admin/tickets/${t.id}`} caption={`${view.label} tickets`} /></div>
+          <Pager list={list} path={q ? `${here}${here.includes("?") ? "&" : "?"}q=${encodeURIComponent(q)}` : here} />
+        </>
       ) : (
         <EmptyState
           icon={CircleCheck}
           title={q ? `No ticket matches “${q}”` : `No ${view.label.toLowerCase()} tickets`}
           body={q ? "Check the ticket number, or search by customer name." : view.empty}
-          action={q ? <Link className="btn btn-quiet" href={view.key === "open" ? "/admin/tickets" : `/admin/tickets?view=${view.key}`}>Clear search</Link> : undefined}
+          action={q ? <Link className="btn btn-quiet" href={here}>Clear search</Link> : undefined}
         />
       )}
     </>

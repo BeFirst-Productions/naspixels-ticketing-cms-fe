@@ -200,22 +200,22 @@
 
   /* while the bottom tabs show, Profile is one of them (the desk's under More), so the top bar keeps only the bell */
   .icon-btn.nav-profile { display: none; }
-  /* sections move from the bottom tabs to the top bar: from 48rem for customers and technicians, from 64rem for the desk's (six, an admin's eight) */
+  /* sections move from the bottom tabs to the top bar: from 48rem for customers and technicians, from 72rem for the desk's (six, an admin's nine) */
   @media (min-width: 48rem) {
     .shell:not([data-role="admin"]) .topnav { display: flex; }
     .shell:not([data-role="admin"]) .nav-profile { display: inline-grid; }
     .shell:not([data-role="admin"]) .tabbar { display: none; }
     .shell:not([data-role="admin"]) .main { padding-bottom: var(--spacing-2xl); }
   }
-  @media (min-width: 64rem) {
+  @media (min-width: 72rem) {
     .shell[data-role="admin"] .topnav { display: flex; }
     .shell[data-role="admin"] .nav-profile { display: inline-grid; }
     .shell[data-role="admin"] .tabbar { display: none; }
     .shell[data-role="admin"] .main { padding-bottom: var(--spacing-2xl); }
   }
   .navlink { display: flex; align-items: center; gap: var(--spacing-xs); min-height: 40px; padding: 0 var(--spacing-sm); border-radius: var(--radius-pill); color: var(--color-ink-2); font-size: var(--text-sm); text-decoration: none; white-space: nowrap; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
-  /* eight sections fit beside the wordmark at 1024px only with less room around each */
-  @media (max-width: 72rem) { .shell[data-role="admin"] .navlink { padding: 0 var(--spacing-xs); } }
+  /* nine sections fit beside the wordmark below 1280px only with less room around each */
+  @media (max-width: 79.99rem) { .shell[data-role="admin"] .navlink { padding: 0 var(--spacing-xs); } }
   @media (hover: hover) { .navlink:hover { background: var(--color-paper-2); color: var(--color-ink); } }
   .navlink[aria-current="page"] { background: var(--color-ink); color: var(--color-raised); font-weight: 600; }
   .wordmark { display: inline-flex; align-items: center; gap: var(--spacing-2xs); justify-self: start; min-height: 48px; padding: 0 var(--spacing-md); border-radius: var(--radius-pill); background: var(--color-raised); font-family: var(--font-display); font-weight: 600; font-size: var(--text-md); text-decoration: none; white-space: nowrap; }

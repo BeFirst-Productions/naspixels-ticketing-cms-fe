@@ -1,10 +1,10 @@
-import { Building2, CalendarDays, ChartColumn, ClipboardList, Ellipsis, House, LayoutDashboard, Monitor, Settings, Ticket, User, UserCog, Wrench, type LucideIcon } from "lucide-react";
+import { BellRing, Building2, CalendarDays, ChartColumn, ClipboardList, Ellipsis, House, LayoutDashboard, Monitor, Settings, Ticket, User, UserCog, Wrench, type LucideIcon } from "lucide-react";
 
 export type Role = "admin" | "customer" | "technician";
 // adminOnly: hidden from supervisors, who share the desk's pages
 type Item = { href: string; label: string; icon: LucideIcon; adminOnly?: boolean };
 
-// back links for admin pages a phone opens from the More tab or the top bar; the top bar's sections take over from 64rem
+// back links for admin pages a phone opens from the More tab or the top bar; the top bar's sections take over from 72rem
 export const BACK = {
   more: { href: "/admin/more", label: "More", narrow: true },
   home: { href: "/admin", label: "Dashboard", narrow: true },
@@ -21,6 +21,7 @@ export const NAV: Record<Role, { home: string; items: Item[]; tabs: Item[] }> = 
       { href: "/admin/technicians", label: "Technicians", icon: Wrench },
       { href: "/admin/supervisors", label: "Supervisors", icon: UserCog, adminOnly: true },
       { href: "/admin/reports", label: "Reports", icon: ChartColumn },
+      { href: "/admin/notifications", label: "Notifications", icon: BellRing, adminOnly: true },
       { href: "/admin/settings", label: "Settings", icon: Settings, adminOnly: true },
     ],
     tabs: [

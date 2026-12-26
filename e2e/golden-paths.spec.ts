@@ -13,9 +13,12 @@ const tag = Date.now().toString(36);
 const customer = { company: `Golden Path ${tag}`, email: `golden-${tag}@example.com`, password: `gp-${randomUUID()}` };
 const serial = `GP-${tag}`;
 const ticket = { id: "", no: "" };
+// what the security policy (next.config.ts) blocked in any page of these tests
+const refused: string[] = [];
 
 async function signIn(browser: Browser, email: string, password = process.env.E2E_PASSWORD!, viewport = PHONE) {
   const page = await (await browser.newContext({ baseURL: process.env.E2E_BASE, viewport })).newPage();
+  page.on("console", (m) => { if (m.text().includes("Content Security Policy")) refused.push(m.text()); });
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
@@ -98,8 +101,8 @@ test("only the admin adds companies, technicians and supervisors, and manages st
   await desk.goto("/admin/technicians");
   await expect(desk.getByRole("table")).toBeVisible();
   await expect(desk.getByRole("button", { name: /^(Add|Login) / })).toHaveCount(0);
-  for (const name of ["Supervisors", "Settings"]) await expect(desk.getByRole("link", { name })).toHaveCount(0);
-  for (const path of ["/admin/customers/new", "/admin/supervisors", "/admin/settings"]) {
+  for (const name of ["Supervisors", "Notifications", "Settings"]) await expect(desk.getByRole("link", { name })).toHaveCount(0);
+  for (const path of ["/admin/customers/new", "/admin/supervisors", "/admin/notifications", "/admin/settings"]) {
     await desk.goto(path);
     await desk.waitForURL(/\/admin$/);
   }
@@ -215,9 +218,144 @@ test("the technician accepts, starts and resolves the job, and the customer conf
   await page.getByRole("button", { name: "Send rating" }).click();
   await expect(page.getByRole("heading", { name: "Your rating" })).toBeVisible();
   await expect(page.locator(".badge").first()).toHaveText("Closed");
-  // the customer heard about each step by email; under review and assigned are in the app only (§8)
-  const subjects = (await inbox(customer.email)).map((m) => m.subject);
-  expect(subjects).toEqual([
-    "Your NAS Pixels service portal login", `Arun M. accepted ${ticket.no}`, `Work started on ${ticket.no}`, `${ticket.no} is resolved`,
-  ]);
+  // email is for signing in only; the ticket's steps are alerts in the app
+  expect((await inbox(customer.email)).map((m) => m.subject)).toEqual(["Your NAS Pixels service portal login"]);
+  await page.goto("/portal/alerts");
+  for (const title of [`Arun M. accepted ${ticket.no}`, `Work started on ${ticket.no}`, `${ticket.no} is resolved`]) {
+    await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+  }
+});
+
+test("a person turns on notifications, gets one on the device, and a tap opens the ticket", async ({ browser }) => {
+  const page = await signIn(browser, "arun@example.com");
+  const context = page.context();
+  await context.grantPermissions(["notifications"], { origin: process.env.E2E_BASE });
+  const endpoint = `https://fcm.googleapis.com/fcm/send/e2e-${tag}`;
+  // stands in for the browser's push service, which a test profile can't reach
+  await context.addInitScript((address) => {
+    const b64 = (n: number) => btoa(String.fromCharCode(...new Uint8Array(n).fill(4))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+    // kept across page loads, as a browser keeps a subscription
+    const bytes = (k: string) => Uint8Array.from(atob(k.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0)).buffer;
+    const key = () => sessionStorage.getItem("push-key");
+    const sub = () => ({ endpoint: address, options: { applicationServerKey: bytes(key()!) }, unsubscribe: async () => { sessionStorage.removeItem("push-key"); return true; },
+      toJSON: () => ({ endpoint: address, keys: { p256dh: b64(65), auth: b64(16) } }) }) as unknown as PushSubscription;
+    PushManager.prototype.getSubscription = async () => (key() ? sub() : null);
+    PushManager.prototype.subscribe = async (o) => {
+      sessionStorage.setItem("push-key", o!.applicationServerKey as string);
+      return sub();
+    };
+  }, endpoint);
+  await page.goto("/tech/jobs");
+  const banner = page.getByRole("region", { name: "Notifications" });
+  await banner.getByRole("button", { name: "Turn on notifications" }).click();
+  await expect(banner).toHaveCount(0);
+
+  // the desk comments on his job, and his device hears of it
+  const desk = await signIn(browser, "admin@example.com", undefined, DESK);
+  const res = await desk.request.post(`/api/tickets/${ticket.id}/comments`, { headers: { origin: process.env.E2E_BASE! }, data: { note: "Thank you for the quick repair." } });
+  expect(res.status()).toBe(200);
+  await expect.poll(async () => (await inbox(endpoint)).at(-1)).toMatchObject({ subject: `Admin commented on ${ticket.no}`, text: `/tech/jobs/${ticket.id}` });
+
+  // what the push service would hand to the service worker
+  // (one still starting up would drop it)
+  await page.evaluate(async () => { const { active } = await navigator.serviceWorker.ready; while (active!.state !== "activated") await new Promise((r) => setTimeout(r, 50)); });
+  // what the worker shows is kept there: under load, a private Chrome window loses its own list of shown notifications
+  const worker = context.serviceWorkers()[0];
+  await worker.evaluate(() => {
+    const sw = self as unknown as { registration: ServiceWorkerRegistration; shown: Notification[] };
+    const show = sw.registration.showNotification.bind(sw.registration);
+    sw.shown = [];
+    sw.registration.showNotification = async (...a) => { await show(...a); sw.shown = await sw.registration.getNotifications(); };
+  });
+  const cdp = await context.newCDPSession(page);
+  const registration = new Promise<string>((done) => cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations: [r] }) => r && done(r.registrationId)));
+  await cdp.send("ServiceWorker.enable");
+  await cdp.send("ServiceWorker.deliverPushMessage", { origin: process.env.E2E_BASE!, registrationId: await registration, data: JSON.stringify({ title: "New job", body: "Lines on the left", url: `/tech/jobs/${ticket.id}` }) });
+  const shown = () => worker.evaluate(() => (self as unknown as { shown: Notification[] }).shown.map((n) => [n.title, n.body]));
+  await expect.poll(shown).toEqual([["New job", "Lines on the left"]]);
+  await worker.evaluate(() => {
+    const sw = self as unknown as { shown: Notification[]; dispatchEvent: (e: Event) => boolean };
+    const [notification] = sw.shown;
+    const Tap = (self as unknown as { NotificationEvent: new (t: string, o: object) => Event }).NotificationEvent;
+    sw.dispatchEvent(new Tap("notificationclick", { notification }));
+  });
+  await page.waitForURL(`**/tech/jobs/${ticket.id}`);
+
+  // an admin writes to him, and his device and Alerts get it
+  await desk.goto("/admin");
+  await desk.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Notifications" }).click();
+  await expect(desk.getByRole("region", { name: "Who has notifications on" }).getByRole("listitem").filter({ hasText: "Arun M." })).toContainText("1 device");
+  await desk.getByRole("button", { name: "Send notification" }).click();
+  await expect(desk.getByText("Choose who gets it.")).toBeVisible();
+  const all = desk.getByRole("checkbox", { name: "Select all" }), techs = desk.getByRole("checkbox", { name: "Technicians" });
+  await all.check();
+  await expect(techs).toBeChecked();
+  await desk.getByRole("button", { name: "Choose from technicians" }).click();
+  await desk.getByRole("checkbox", { name: "Faisal R." }).uncheck();
+  expect(await techs.evaluate((e: HTMLInputElement) => e.indeterminate)).toBe(true);
+  await expect(desk.getByRole("checkbox", { name: "Showrooms" })).toBeChecked();
+  await all.click();
+  await expect(techs).toBeChecked();
+  await all.uncheck();
+  await desk.getByRole("checkbox", { name: "Arun M." }).check();
+  await desk.getByLabel("Title").fill("Office closed on Friday");
+  await desk.getByLabel("Message").fill("Call the duty phone for urgent jobs.");
+  await desk.getByRole("button", { name: "Send notification" }).click();
+  await expect(desk.getByText("Notification sent.")).toBeVisible();
+  await expect(desk.getByText(/^0 of \d+ chosen$/)).toBeVisible();
+  await expect(desk.getByRole("region", { name: "Sent" }).getByRole("listitem").first()).toContainText("To Arun M.: 1 person, 1 device.");
+  await expect.poll(async () => (await inbox(endpoint)).at(-1)).toMatchObject({ subject: "Office closed on Friday", text: "/tech/alerts" });
+  // the box keeps the latest 5; See all opens every one of them
+  const box = desk.getByRole("region", { name: "Sent" });
+  await expect(box.getByRole("link", { name: /See all/ })).toHaveCount(0);
+  // (20 is the most one admin can send in 10 minutes; the API test covers the pages)
+  for (let i = 1; i <= 19; i++) {
+    expect((await desk.request.post("/api/messages", { headers: { origin: process.env.E2E_BASE! }, data: { to: ["supervisors"], title: `Notice ${i}` } })).status()).toBe(200);
+  }
+  await desk.reload();
+  await expect(box.getByRole("listitem")).toHaveCount(5);
+  await box.getByRole("link", { name: "See all 20 sent notifications" }).click();
+  await desk.waitForURL("**/admin/notifications/sent");
+  await expect(desk.getByRole("list", { name: "Sent notifications" }).getByRole("listitem")).toHaveCount(20);
+  await expect(desk.getByText("Office closed on Friday")).toBeVisible();
+  await page.goto("/tech/alerts");
+  await expect(page.getByRole("listitem").filter({ hasText: "Office closed on Friday" })).toContainText("Call the duty phone");
+
+  // the profile turns it off again
+  await page.goto("/tech/profile");
+  await page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: "Turn off" }).click();
+  await expect(page.getByRole("button", { name: "Turn on notifications" })).toHaveCount(1);
+});
+
+test("a long ticket list comes in pages, and keeps its search", async ({ browser }) => {
+  // two showrooms, since one person may file 30 tickets in 10 minutes
+  for (const email of ["service@example.com", "facilities@example.org"]) {
+    const { request } = await signIn(browser, email);
+    const [[device], [category]] = await Promise.all(["devices", "categories"].map(async (x) => (await request.get(`/api/${x}`)).json()));
+    for (let i = 0; i < 26; i++) {
+      const res = await request.post("/api/tickets", { headers: { origin: process.env.E2E_BASE! }, data: { deviceId: device.id, categoryId: category.id, description: `Paging sample ${i} from the tests` } });
+      expect(res.status()).toBe(200);
+    }
+  }
+  const desk = await signIn(browser, "admin@example.com", undefined, DESK);
+  await desk.goto("/admin/tickets?q=paging+sample");
+  const pages = desk.getByRole("navigation", { name: "Pages" });
+  await expect(pages).toContainText("1 to 50 of 52");
+  await expect(pages.getByRole("link", { name: "Previous" })).toHaveCount(0);
+  await pages.getByRole("link", { name: "Next" }).click();
+  await expect(pages).toContainText("51 to 52 of 52");
+  await expect(desk.locator("tbody tr")).toHaveCount(2);
+  await expect(pages.getByRole("link", { name: "Next" })).toHaveCount(0);
+  await pages.getByRole("link", { name: "Previous" }).click();
+  await expect(pages).toContainText("1 to 50 of 52");
+});
+
+test("the security policy lets the app and R2 through, and nothing else", async ({ browser }) => {
+  // every page above ran without breaking it
+  expect(refused).toEqual([]);
+  const page = await signIn(browser, "admin@example.com");
+  await page.route(/cloudflarestorage\.com|example\.net/, (r) => r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, body: "ok" }));
+  const reach = (url: string) => page.evaluate((u) => fetch(u).then(() => true, () => false), url);
+  expect(await reach("https://bucket.account.r2.cloudflarestorage.com/photo.jpg")).toBe(true);
+  expect(await reach("https://example.net/steal")).toBe(false);
 });

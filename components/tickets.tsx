@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { TicketRow } from "@/lib/api";
+import type { TicketPage, TicketRow } from "@/lib/api";
 import { fmtShort } from "@/lib/data";
 import { PriorityChip, StatusBadge } from "./ui";
 
@@ -66,6 +66,21 @@ export function TicketList({ tickets, href, caption, who = "technician" }: {
         ))}
       </ul>
     </>
+  );
+}
+
+// under a list longer than one page; `path` is the list's own address, its view and search included
+export function Pager({ list: { total, page, pageSize }, path }: { list: Pick<TicketPage, "total" | "page" | "pageSize">; path: string }) {
+  if (total <= pageSize) return null;
+  const to = (n: number) => `${path}${path.includes("?") ? "&" : "?"}page=${n}`;
+  return (
+    <nav className="mt-md flex flex-wrap items-center justify-between gap-sm" aria-label="Pages">
+      <p className="num text-sm text-ink-2">{(page - 1) * pageSize + 1} to {Math.min(page * pageSize, total)} of {total}</p>
+      <div className="flex gap-xs">
+        {page > 1 && <Link className="btn btn-quiet" href={to(page - 1)}>Previous</Link>}
+        {page * pageSize < total && <Link className="btn btn-quiet" href={to(page + 1)}>Next</Link>}
+      </div>
+    </nav>
   );
 }
 

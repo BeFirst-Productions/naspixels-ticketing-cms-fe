@@ -36,7 +36,7 @@ async function Dashboard() {
     api<Report>(`/reports/by-month?from=${ym.format(months[0])}-01`),
     api<Report>("/reports/by-model"),
     api<Report>("/reports/technicians"),
-    api<TicketRow[]>("/tickets?queue=6"),
+    api<TicketRow[]>("/tickets/queue?limit=6"),
   ]);
   const s = summary.rows[0] as Record<string, number>;
   const open = Object.fromEntries(pending.rows.map((r) => [String(r.priority).toLowerCase(), Number(r.open)]));

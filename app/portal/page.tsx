@@ -3,23 +3,20 @@ import Link from "next/link";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { TicketList, TicketListSkeleton } from "@/components/tickets";
 import { PageHeader, Section } from "@/components/ui";
-import { api, type Me, type Product, type TicketRow } from "@/lib/api";
-import { isOpen } from "@/lib/data";
+import { api, ticketPage, type Me, type Product } from "@/lib/api";
 
 export const metadata = { title: "Home" };
 
 // the customer's figures, then what is still open; the one filled button on the page opens a ticket
 async function Overview() {
-  const [products, tickets] = await Promise.all([api<Product[]>("/devices"), api<TicketRow[]>("/tickets")]);
-  const open = tickets.filter(isOpen);
-  const withTech = open.filter((t) => t.technician).length;
-  const toConfirm = tickets.filter((t) => t.status === "resolved").length;
-  const closed = tickets.filter((t) => t.status === "closed").length;
+  const [products, { rows, counts }] = await Promise.all([api<Product[]>("/devices"), ticketPage("open")]);
+  const { all, open, resolved: toConfirm, closed } = counts;
+  const withTech = open - counts.unassigned;
   const covered = products.filter((p) => p.inWarranty).length;
   const tiles = [
-    { label: "Open tickets", value: open.length, href: "/portal/tickets", part: withTech, of: open.length, note: `${withTech} with a technician`, lead: true },
+    { label: "Open tickets", value: open, href: "/portal/tickets", part: withTech, of: open, note: `${withTech} with a technician`, lead: true },
     { label: "To confirm", value: toConfirm, href: "/portal/tickets?filter=done", part: toConfirm, of: toConfirm + closed, note: `of ${toConfirm + closed} repaired` },
-    { label: "Closed", value: closed, href: "/portal/tickets?filter=done", part: closed, of: tickets.length, note: `of ${tickets.length} tickets` },
+    { label: "Closed", value: closed, href: "/portal/tickets?filter=done", part: closed, of: all, note: `of ${all} tickets` },
     { label: "Products", value: products.length, href: "/portal/products", part: covered, of: products.length, note: `${covered} in warranty` },
   ];
 
@@ -44,9 +41,9 @@ async function Overview() {
       </ul>
 
       <Section title="Open tickets" action={<Link className="text-sm text-link" href="/portal/tickets">All tickets</Link>}>
-        {open.length
-          ? <TicketList tickets={open.slice(0, 5)} href={(t) => `/portal/tickets/${t.id}`} caption="Your open tickets, newest first" />
-          : <p className="text-ink-2">{tickets.length ? "Nothing open. Every issue you reported is resolved." : "No tickets yet. When a screen needs service, open a ticket and track the repair here."}</p>}
+        {open
+          ? <TicketList tickets={rows.slice(0, 5)} href={(t) => `/portal/tickets/${t.id}`} caption="Your open tickets, newest first" />
+          : <p className="text-ink-2">{all ? "Nothing open. Every issue you reported is resolved." : "No tickets yet. When a screen needs service, open a ticket and track the repair here."}</p>}
       </Section>
     </div>
   );
