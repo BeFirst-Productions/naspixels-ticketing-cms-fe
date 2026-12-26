@@ -35,7 +35,7 @@ export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const me = await claims(req.cookies.get("nas_at")?.value);
 
-  if (PUBLIC.some((p) => under(pathname, p)) || (process.env.NODE_ENV !== "production" && pathname === "/kitchen-sink")) {
+  if (PUBLIC.some((p) => under(pathname, p))) {
     return me?.scope === "full" && pathname === "/login" ? go(req, HOME[me.role]) : NextResponse.next();
   }
   // no valid access token: the API tries the refresh cookie (only sent to /api/auth) and comes back, or goes to /login

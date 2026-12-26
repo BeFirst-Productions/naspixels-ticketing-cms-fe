@@ -26,28 +26,6 @@ export function validate(root: HTMLFormElement | HTMLFieldSetElement) {
   return first;
 }
 
-// A form with no server behind it yet: it validates for real, then says plainly that nothing was sent.
-export function PendingForm({ children, className = "", note = "Nothing was sent: this screen is not connected to the server yet." }: { children: React.ReactNode; className?: string; note?: string }) {
-  const [msg, setMsg] = useState("");
-  const id = useId();
-  return (
-    <form
-      className={className}
-      noValidate
-      data-endpoint=""
-      aria-describedby={id}
-      onSubmit={(e) => {
-        e.preventDefault();
-        setMsg(validate(e.currentTarget) ? "" : note);
-      }}
-    >
-      {children}
-      {/* empty, it leaves the layout (no dead strip at the foot of a panel) but stays in the tree, so a message is still announced */}
-      <p id={id} className="help mt-sm empty:absolute" role="status" aria-live="polite">{msg}</p>
-    </form>
-  );
-}
-
 // Form fields as JSON; a dotted name nests, and a number in it makes a list: "showrooms.0.name".
 function nest(data: FormData) {
   const out: Record<string, unknown> = {};
