@@ -1,0 +1,36 @@
+# Every push to dev: check the code, then deploy it to the dev site on Vercel. main is never deployed from here (docs/HANDOVER.md
+# in Backend covers the live server). VERCEL_TOKEN is a repository secret; every other setting is in the Vercel project.
+name: Dev site
+on:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+# one deploy at a time, in order
+concurrency:
+  group: dev-site
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERCEL_ORG_ID: team_44VSM5weeMXP9pWz161NheP5
+      VERCEL_PROJECT_ID: prj_piMfMqexucLZrhRsxvkG0uJriUMv
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: npx --yes vercel@69.10.0 deploy --prod --yes --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # a missing setting stops the app from starting, which the deploy itself does not notice
+      - run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null https://nas-pixels-web-teal.vercel.app/login
