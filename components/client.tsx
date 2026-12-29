@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Camera, Eye, EyeOff, Moon, Sun, SunMoon, X } from "lucide-react";
 import { HOME, safeNext, type DbRole } from "@/lib/home";
+import { askInstallAgain } from "./install";
 
 // Marks every invalid field in a form or one of its fieldsets and shows its message; returns the first invalid field,
 // or null when all are valid. data-match="<name>" on a field means it must equal that field (password confirmation).
@@ -103,7 +104,10 @@ export function ApiForm({ children, className = "", endpoint, method = "POST", v
             // full page loads after sign-in, so nothing the router cached under the old identity survives;
             // replace, so Back never returns to the sign-in or change-password form
             if (data.scope === "password_change") return leave("/change-password");
-            if (data.role) return leave(safeNext(new URLSearchParams(location.search).get("next")) ?? HOME[data.role as DbRole]);
+            if (data.role) {
+              askInstallAgain();
+              return leave(safeNext(new URLSearchParams(location.search).get("next")) ?? HOME[data.role as DbRole]);
+            }
             if (then === "refresh") {
               form.reset();
               setMsg(saved);

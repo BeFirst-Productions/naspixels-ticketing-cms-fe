@@ -36,10 +36,10 @@ function LoginSheet({ s, base, at, label, className, name }: { s: Showroom; base
   const change = (
     <Sheet label="Change email" title="Change the login email?" className="btn-quiet">
       <p className="mb-md text-ink-2">
-        A new invite with a temporary password goes to the new email. {a?.email} stops working: its password, every device signed in with it, and any reset link already sent.
+        {a?.email} stops working: its password, every device signed in with it, and any reset link already sent. Nothing goes to the new email until you press Send invite.
       </p>
       <ApiForm endpoint={`${url}/email`} then="refresh" errors={errors} className="grid gap-md">
-        <LoginField at={`${at}change-`} name={s.name} />{save("Change email and send invite")}
+        <LoginField at={`${at}change-`} name={s.name} />{save("Change email")}
       </ApiForm>
     </Sheet>
   );
@@ -55,10 +55,13 @@ function LoginSheet({ s, base, at, label, className, name }: { s: Showroom; base
   );
 
   const [text, actions] = !a ? [
-    `${s.name} has no login yet. The invite emails a temporary password; they choose their own the first time they sign in.`,
+    `${s.name} has no login yet. Add its email first, then send the invite when you’re ready.`,
     <ApiForm key="create" endpoint={url} then="refresh" errors={errors} className="grid w-full gap-xs">
-      <LoginField at={`${at}login-`} name={s.name} />{save("Send invite")}
+      <LoginField at={`${at}login-`} name={s.name} />{save("Add login")}
     </ApiForm>,
+  ] : a.state === "unsent" ? [
+    `Nothing has been sent to ${a.email} yet. The invite emails a temporary password; they choose their own the first time they sign in.`,
+    <><ApiForm endpoint={`${url}/resend`} then="refresh" errors={errors}><button type="submit" className="btn">Send invite</button></ApiForm>{change}</>,
   ] : a.state === "invited" ? [
     `Invite sent to ${a.email}. The temporary password works until ${fmtDateTime(a.expiresAt!)}.`,
     <>{resend(false)}{change}{toggle(false)}</>,
@@ -78,7 +81,7 @@ function LoginSheet({ s, base, at, label, className, name }: { s: Showroom; base
       <div className="grid gap-md">
         <div className="justify-self-start"><AccountBadge account={a} /></div>
         <p className="text-ink-2">{text} This login sees only {s.name}.</p>
-        <div className="flex flex-wrap gap-xs">{actions}</div>
+        <div className="flex flex-wrap items-start gap-xs">{actions}</div>
       </div>
     </Sheet>
   );
@@ -118,7 +121,7 @@ async function Detail({ params }: PageProps<"/admin/customers/[id]">) {
               <div className="grid gap-xs">
                 <h2 id="first-room">Add the first showroom</h2>
                 <p className="max-w-[60ch] text-ink-2">
-                  Each showroom has its own login. Saving emails the invite to the login email, and that login sees only this showroom’s screens and tickets.
+                  Each showroom has its own login. That login sees only this showroom’s screens and tickets. Saving sends nothing: you send the invite when you’re ready.
                 </p>
               </div>
               <ApiForm endpoint={`${base}/showrooms`} then="refresh" className="grid gap-md" errors={roomErrors}>
@@ -180,6 +183,10 @@ async function Detail({ params }: PageProps<"/admin/customers/[id]">) {
                       {s.account && <span translate="no" className="min-w-0 truncate text-ink-2">{s.account.email}</span>}
                       <AccountBadge account={s.account} />
                     </p>
+                    {/* nothing goes out by itself, so the next step is in plain sight */}
+                    {s.account?.state === "unsent" && (
+                      <div className="mt-xs"><LoginSheet s={s} base={base} at={`l-${s.id}-send-`} label="Send invite" name={`Send invite to ${s.name}`} className="btn-quiet" /></div>
+                    )}
                   </div>
                   <span className="flex shrink-0 gap-xs">
                     <span className="contents max-sm:hidden">

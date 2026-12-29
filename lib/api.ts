@@ -32,7 +32,7 @@ export type Report = { title: string; columns: ReportCol[]; rows: Record<string,
 export type Notice = { id: string; ticketId: string | null; type: string; title: string; body: string | null; at: string; readAt: string | null };
 
 // the shapes Backend/api/src/modules/customers.ts and devices.ts answer with
-export type AccountState = "invited" | "expired" | "active" | "deactivated";
+export type AccountState = "unsent" | "invited" | "expired" | "active" | "deactivated";
 export type Account = { email: string; state: AccountState; expiresAt: string | null; lastLoginAt: string | null } | null;
 // the desk's lists (Backend/api/src/modules/customers.ts): `used` and `installed` say what still points at an entry
 export type CatalogEntry = { id: string; name: string; model: string | null; pixelPitch: string | null; installed: number };

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { isAdmin } from "@/lib/api";
 import { NAV, type Role } from "@/lib/nav";
-import { InstallPrompt } from "./install";
+import { InstallDialog, InstallPrompt } from "./install";
 import { Live as LiveUpdates } from "./live";
 import { Nav, NavStatic } from "./nav";
 import { PushPrompt, PushSync } from "./push";
@@ -34,7 +34,7 @@ export function Shell({ role, children }: { role: Role; children: React.ReactNod
         <Live kind="icons" role={role} />
       </header>
       <main id="main" className="main">
-        {/* phones are where customers and technicians work; the desk installs from its profile page */}
+        {/* on a computer; phones get the dialog below, and the desk installs from its profile page */}
         {role !== "admin" && <InstallPrompt banner />}
         {/* reads the URL, like the nav */}
         <Suspense fallback={null}><PushPrompt banner /></Suspense>
@@ -43,6 +43,7 @@ export function Shell({ role, children }: { role: Role; children: React.ReactNod
       <Live kind="tabs" role={role} />
       {/* it reads the URL, so it streams in like the nav */}
       <Suspense fallback={null}><LiveUpdates /></Suspense>
+      <Suspense fallback={null}><InstallDialog home={NAV[role].home} /></Suspense>
       <PushSync />
     </div>
   );

@@ -41,11 +41,11 @@ export function CompanyFields({ at, v }: { at: string; v?: Pick<Customer, "compa
   );
 }
 
-// the showroom's login email: its invite goes here, and that login sees only this showroom
+// the showroom's login email: its invite goes here once the desk sends it, and that login sees only this showroom
 export function LoginField({ at, name }: { at: string; name: string }) {
   return (
     <Field id={`${at}email`} name="email" label="Login email" type="email" required maxLength={254} spellCheck={false} autoComplete="off"
-      error="Enter an email like name@company.ae." help={`The invite goes here. This login sees only ${name}.`} />
+      error="Enter an email like name@company.ae." help={`Nothing is sent until you press Send invite. This login sees only ${name}.`} />
   );
 }
 
@@ -115,7 +115,7 @@ export function DeviceFields({ at, v, rooms, catalog }: { at: string; v?: Device
 }
 
 const ACCOUNT = {
-  none: ["No login", "none"], invited: ["Invite sent", "blue"], expired: ["Invite expired", "orange"], active: ["Active", "green"], deactivated: ["Deactivated", "grey"],
+  none: ["No login", "none"], unsent: ["Invite not sent", "orange"], invited: ["Invite sent", "blue"], expired: ["Invite expired", "orange"], active: ["Active", "green"], deactivated: ["Deactivated", "grey"],
 } as const;
 
 export function AccountBadge({ account }: { account: Account }) {

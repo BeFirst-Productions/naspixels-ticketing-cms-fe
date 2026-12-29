@@ -16,8 +16,8 @@ const ticket = { id: "", no: "" };
 // what the security policy (next.config.ts) blocked in any page of these tests
 const refused: string[] = [];
 
-async function signIn(browser: Browser, email: string, password = process.env.E2E_PASSWORD!, viewport = PHONE) {
-  const page = await (await browser.newContext({ baseURL: process.env.E2E_BASE, viewport })).newPage();
+async function signIn(browser: Browser, email: string, password = process.env.E2E_PASSWORD!, viewport = PHONE, userAgent?: string) {
+  const page = await (await browser.newContext({ baseURL: process.env.E2E_BASE, viewport, userAgent })).newPage();
   page.on("console", (m) => { if (m.text().includes("Content Security Policy")) refused.push(m.text()); });
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
@@ -117,7 +117,7 @@ test("the desk adds a company and its first showroom, whose login signs in, sets
   await desk.getByRole("button", { name: "Save", exact: true }).click();
   await desk.waitForURL(/\/admin\/customers\/[0-9a-f-]{36}$/);
 
-  // no showroom yet: the page is the form for the first one, with its login email, and saving sends the invite
+  // no showroom yet: the page is the form for the first one, with its login email, and saving sends nothing
   const first = desk.locator("section[aria-labelledby=first-room]");
   await first.getByLabel(label("Showroom name")).fill("Marina showroom");
   await first.getByLabel(label("Emirate")).selectOption("Dubai");
@@ -125,6 +125,11 @@ test("the desk adds a company and its first showroom, whose login signs in, sets
   await first.getByRole("button", { name: "Save showroom" }).click();
   // the showroom's header shows its login: the email and its chip (the Login sheet repeats both, closed)
   await expect(desk.getByText(customer.email, { exact: true })).toBeVisible();
+  await expect(desk.getByText("Invite not sent", { exact: true }).first()).toBeVisible();
+  expect(await inbox(customer.email)).toEqual([]);
+  // the desk sends it by hand
+  await desk.getByRole("button", { name: "Send invite to Marina showroom" }).click();
+  await desk.getByRole("dialog", { name: "Login for Marina showroom" }).getByRole("button", { name: "Send invite" }).click();
   await expect(desk.getByText("Invite sent", { exact: true }).first()).toBeVisible();
 
   await desk.getByRole("button", { name: "Add device to Marina showroom" }).click();
@@ -141,7 +146,8 @@ test("the desk adds a company and its first showroom, whose login signs in, sets
   await expect(sheet.getByLabel(label("Serial number"))).toHaveValue(serial);
   await sheet.getByRole("button", { name: "Add device" }).click();
   await expect(desk.getByText(serial)).toBeVisible();
-  const [invite] = await inbox(customer.email);
+  const [invite, ...more] = await inbox(customer.email);
+  expect(more).toEqual([]);
   const temp = invite.text.match(/Temporary password: (\S+)/)![1];
 
   const page = await signIn(browser, customer.email, temp);
@@ -348,6 +354,51 @@ test("a long ticket list comes in pages, and keeps its search", async ({ browser
   await expect(pages.getByRole("link", { name: "Next" })).toHaveCount(0);
   await pages.getByRole("link", { name: "Previous" }).click();
   await expect(pages).toContainText("1 to 50 of 52");
+});
+
+test("a phone is asked to add the app after signing in: Android installs it, an iPhone gets the steps", async ({ browser }) => {
+  const ANDROID = "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36";
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+  // what Chrome sends when the app can be installed; the person accepts
+  const offer = (page: Page) => page.evaluate(() => {
+    dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+      prompt: async () => { document.title = "asked by the browser"; }, userChoice: Promise.resolve({ outcome: "accepted" }),
+    }));
+  });
+  const ask = (page: Page) => page.getByRole("dialog", { name: "Add to Home Screen" });
+
+  // every role, the desk included
+  const android = await signIn(browser, "admin@example.com", undefined, PHONE, ANDROID);
+  await expect(async () => { await offer(android); await expect(ask(android)).toBeVisible({ timeout: 500 }); }).toPass();
+  await ask(android).getByRole("button", { name: "Cancel" }).click();
+  await expect(ask(android)).toHaveCount(0);
+  await android.reload();
+  await android.waitForLoadState("networkidle").catch(() => {});
+  await offer(android);
+  await expect(ask(android)).toHaveCount(0);
+  // the next sign-in asks again
+  await android.context().clearCookies();
+  await android.goto("/login");
+  await android.getByLabel("Email").fill("admin@example.com");
+  await android.getByLabel("Password", { exact: true }).fill(process.env.E2E_PASSWORD!);
+  await android.getByRole("button", { name: "Sign in" }).click();
+  await android.waitForURL(/\/admin$/);
+  await expect(async () => { await offer(android); await expect(ask(android)).toBeVisible({ timeout: 500 }); }).toPass();
+  await ask(android).getByRole("button", { name: "Add" }).click();
+  await expect(android).toHaveTitle("asked by the browser");
+  await expect(ask(android)).toHaveCount(0);
+
+  const iphone = await signIn(browser, "service@example.com", undefined, PHONE, IPHONE);
+  await ask(iphone).getByRole("button", { name: "Add" }).click();
+  await expect(ask(iphone).getByRole("listitem")).toHaveCount(3);
+  await ask(iphone).getByRole("button", { name: "Done" }).click();
+  await expect(ask(iphone)).toHaveCount(0);
+
+  // a computer isn't asked
+  const desk = await signIn(browser, "admin@example.com", undefined, DESK);
+  await expect(desk.getByRole("heading", { level: 1 })).toBeVisible();
+  await offer(desk);
+  await expect(ask(desk)).toHaveCount(0);
 });
 
 test("the security policy lets the app and R2 through, and nothing else", async ({ browser }) => {
